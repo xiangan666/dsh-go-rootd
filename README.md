@@ -1,5 +1,12 @@
 # dsh-go-rootd · DSH Go Root 通道
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![GitHub release](https://img.shields.io/github/v/release/xiangan666/dsh-go-rootd)
+[![CI](https://github.com/xiangan666/dsh-go-rootd/actions/workflows/build.yml/badge.svg)](https://github.com/xiangan666/dsh-go-rootd/actions/workflows/build.yml)
+![GitHub issues](https://img.shields.io/github/issues/xiangan666/dsh-go-rootd)
+![GitHub pull requests](https://img.shields.io/github/issues-pr/xiangan666/dsh-go-rootd)
+![GitHub stars](https://img.shields.io/github/stars/xiangan666/dsh-go-rootd)
+
 > KernelSU 模块：本机 rootd 守护进程 + 精美 WebUI 控制台 + 完整 MCP 服务 + Ubuntu `aroot` 客户端
 >
 > 作者：**相安** · 3199912548@qq.com · MIT License
@@ -240,14 +247,20 @@ dsh-go-rootd/
 │   ├── rootd.c
 │   └── rootdcli.c
 ├── tests/verify.mjs         # 无设备校验脚本（本地与 CI 共用）
-├── .github/                 # CI 工作流、Issue 表单、PR 模板
+├── .github/                 # CI、Issue 表单、PR 模板、CODEOWNERS
 │   ├── workflows/build.yml
-│   ├── ISSUE_TEMPLATE/bug_report.yml
-│   ├── ISSUE_TEMPLATE/feature_request.yml
-│   └── PULL_REQUEST_TEMPLATE.md
+│   ├── ISSUE_TEMPLATE/{config,bug_report,feature_request,question}.yml
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   └── CODEOWNERS
+├── docs/ARCHITECTURE.md     # 组件、请求链路、信任边界与故障边界
 ├── AGENTS.md                # 仓库级开发与文档维护规范
+├── CLAUDE.md                # Claude Code 使用的精简规则
 ├── CONTRIBUTING.md          # 贡献指南：本地检查、构建、真机验证、提交
+├── CODE_OF_CONDUCT.md       # 行为准则
 ├── SECURITY.md              # 安全问题报告渠道与范围
+├── LABELS.md                # 中文标签体系说明
+├── VISION.md                # 项目愿景与方向
+├── THIRD_PARTY_NOTICES.md   # 第三方内容声明
 ├── CHANGELOG.md             # 变更记录
 ├── dist/                    # 构建产物（gitignore；发布 zip）
 ├── LICENSE
@@ -335,7 +348,13 @@ node tests/verify.mjs
 - 漏洞私下报告渠道与范围：[SECURITY.md](SECURITY.md)
 - 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
 - 仓库级开发与文档维护规范：[AGENTS.md](AGENTS.md)
-- 问题反馈请使用仓库的 Issue 表单；提交前请运行 `node tests/verify.mjs`，并同步更新相关文档。
+- 项目架构与数据流：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- 中文标签体系与选择说明：[LABELS.md](LABELS.md)
+- 项目愿景与方向：[VISION.md](VISION.md)
+- 行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- 第三方内容声明：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+- Claude Code 指引：[CLAUDE.md](CLAUDE.md)
+- 问题反馈请使用仓库的 Issue 表单（缺陷 / 新功能 / 问题咨询）；提交前请运行 `node tests/verify.mjs`，并同步更新相关文档。
 
 ---
 

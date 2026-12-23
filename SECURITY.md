@@ -11,7 +11,12 @@
 
 ## 私下报告
 
-请不要为安全问题开公开 issue。发送邮件到 **3199912548@qq.com**，标题以 `[dsh-go-rootd security]` 开头，并尽量包含：
+请不要为安全问题开公开 issue。任选其一私下报告：
+
+- 在 GitHub 打开[私密安全公告](https://github.com/xiangan666/dsh-go-rootd/security/advisories/new)；
+- 发送邮件到 **3199912548@qq.com**，标题以 `[dsh-go-rootd security]` 开头。
+
+并尽量包含：
 
 - 受影响的模块版本、KernelSU 版本、Android 版本与设备型号；
 - 问题类型与影响（例如令牌泄露、权限绕过、注入、提权、任意文件写入）；

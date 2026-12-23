@@ -1,6 +1,7 @@
 name: 缺陷报告
 description: 报告模块运行或使用中的问题
 title: "[Bug] "
+labels: ["🐛 缺陷"]
 body:
   - type: markdown
     attributes:

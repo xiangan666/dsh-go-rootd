@@ -2,6 +2,10 @@
 
 本项目使用手写变更记录，版本号遵循语义化版本。每条说明谁受影响、可见结果和需要执行的动作。
 
+## [Unreleased]
+
+- 仓库表面规范化（不影响模块运行）：中文化并扩展标签体系（26 个：类型、优先级、状态与处理结果、影响范围、模块、安全）、Issue 表单（新增问题咨询表单与 `config.yml`，表单自动带上类型标签）、`CODEOWNERS`、`CODE_OF_CONDUCT.md`、`LABELS.md`、`VISION.md`、`docs/ARCHITECTURE.md`、`CLAUDE.md`、`THIRD_PARTY_NOTICES.md`、README 徽章与文档入口；`SECURITY.md` 增加 GitHub 私密安全公告入口。
+
 ## [1.1.1] - 2026-12-23
 
 ### 变更

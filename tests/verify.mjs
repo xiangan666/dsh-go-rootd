@@ -40,6 +40,8 @@ const requiredFiles = [
   'README.md', 'LICENSE', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md',
   'tests/verify.mjs', '.github/workflows/build.yml', '.github/PULL_REQUEST_TEMPLATE.md',
   '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/feature_request.yml',
+  '.github/ISSUE_TEMPLATE/question.yml', '.github/ISSUE_TEMPLATE/config.yml', '.github/CODEOWNERS',
+  'CODE_OF_CONDUCT.md', 'VISION.md', 'LABELS.md', 'CLAUDE.md', 'THIRD_PARTY_NOTICES.md', 'docs/ARCHITECTURE.md',
 ];
 const missingFiles = requiredFiles.filter((f) => !exists(f));
 check('必需文件齐全', missingFiles.length === 0, missingFiles.join(', '));
@@ -53,6 +55,18 @@ check('module.prop id 为 dsh-go-rootd', prop.id === 'dsh-go-rootd', prop.id || 
 check('module.prop version 为 vX.Y.Z', /^v\d+\.\d+\.\d+$/.test(prop.version || ''), prop.version || '(空)');
 check('module.prop versionCode 为正整数', /^\d+$/.test(prop.versionCode || ''), prop.versionCode || '(空)');
 check('module.prop 作者含相安', (prop.author || '').includes('相安'), prop.author || '(空)');
+
+// Issue forms must reference one of the repository's type labels.
+for (const form of ['bug_report.yml', 'feature_request.yml', 'question.yml']) {
+  const src = read(`.github/ISSUE_TEMPLATE/${form}`);
+  check(`Issue 表单 ${form} 设置 labels`, /^labels:\s*\[/m.test(src));
+}
+const placeholderFiles = [
+  'README.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/ISSUE_TEMPLATE/config.yml',
+  '.github/CODEOWNERS', 'CLAUDE.md', 'VISION.md', 'CHANGELOG.md',
+];
+const placeholderHits = placeholderFiles.filter((f) => /OWNER\/REPO|OWNER_USERNAME|PROJECT_NAME|YYYY-MM-DD/.test(read(f)));
+check('仓库文档未残留模板占位符', placeholderHits.length === 0, placeholderHits.join(', '));
 
 // ---------------------------------------------------------------- syntax
 const shellFiles = fs.readdirSync(ROOT).filter((f) => f.endsWith('.sh')).concat(['bin/ctl']);

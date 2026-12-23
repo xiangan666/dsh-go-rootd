@@ -1,6 +1,7 @@
 name: 功能请求
 description: 建议新功能或行为改进
 title: "[Feature] "
+labels: ["✨ 新功能"]
 body:
   - type: textarea
     id: use_case

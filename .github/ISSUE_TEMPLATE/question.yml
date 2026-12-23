@@ -1,0 +1,23 @@
+name: 问题咨询
+description: 询问本项目的用法、配置或行为
+title: "[Question] "
+labels: ["❓ 问题"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提问前请先阅读 README 与「故障排查」。**不要粘贴令牌、密钥、个人信息或未脱敏的日志。**
+  - type: textarea
+    id: question
+    attributes:
+      label: 你的问题
+      description: 你想了解或确认什么？
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 上下文
+      description: 模块版本、Android / KernelSU / DSH Go 版本；你已经尝试或检查过什么？
+    validations:
+      required: true

@@ -6,6 +6,7 @@
 
 - **缺陷**：使用 [缺陷表单](.github/ISSUE_TEMPLATE/bug_report.yml)，写明模块版本、Android / KernelSU / DSH Go 版本、复现步骤、预期与实际结果，以及脱敏后的日志（`sh /data/adb/modules/dsh-go-rootd/bin/ctl log 200`）。
 - **功能请求**：使用 [功能表单](.github/ISSUE_TEMPLATE/feature_request.yml)，说明使用场景、期望行为和验收条件。
+- **问题咨询**：使用 [问题表单](.github/ISSUE_TEMPLATE/question.yml)，说明问题与上下文。
 - **安全问题**：不要开公开 issue，按 [SECURITY.md](SECURITY.md) 私下报告。
 - 任何日志、截图和文本里都不要带令牌（`/sdcard/Download/DSH-Go/rootd.token`）、密钥和个人信息。
 
@@ -47,6 +48,11 @@ sh build.sh
 - 安装、环境、配置、命令/参数/退出码、MCP 工具、WebUI 入口：更新 [README.md](README.md)，必要时同步 [skills/](skills/) 中的技能说明。
 - 开发流程、测试命令、CI 或发布方式：更新本文件和 [README](README.md)。
 - 用户可观察的变化：在 [CHANGELOG.md](CHANGELOG.md) 的 `Unreleased` 记录；发行时移到对应版本。
+
+## 行为准则与标签
+
+- 参与讨论与提交前请遵守 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
+- 标签体系与选择规则见 [LABELS.md](LABELS.md)；Issue 表单会自动附带对应类型标签（`🐛 缺陷` / `✨ 新功能` / `❓ 问题`）。
 
 ## 提交与 PR
 
