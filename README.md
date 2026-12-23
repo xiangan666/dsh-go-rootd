@@ -41,6 +41,8 @@
 | `rootd_selftest` | 通道自检（ping） |
 | `rootd_export_mcp` | 导出 MCP 服务端脚本与客户端配置到 sdcard |
 | `rootd_install_client` | 导出并安装 Ubuntu `aroot` 客户端到 DSH Go rootfs |
+| `rootd_export_skills` | 导出两份「使用本模块」AI 技能包（aroot 版 / MCP 版）到 `/sdcard/Download/DSH-Go/skills/` |
+| `rootd_install_skills` | 安装两份技能包到 DSH 的 Ubuntu 技能目录（`/root/.dsh/skills/`） |
 | `rootd_ctl` | 通用入口：把任意参数传给 Android 侧 `ctl`（覆盖全部及未来子命令） |
 
 ### Ubuntu 客户端 `aroot`
@@ -51,19 +53,20 @@
 ### 安装与部署
 - KernelSU 模块标准结构，支持 `customize.sh`、`post-fs-data.sh`、`service.sh`（开机等待 `sys.boot_completed` 后自启）、`action.sh`、`uninstall.sh`。
 - 运行数据在 `/data/adb/dsh-go-rootd/`（升级模块不丢配置、日志、令牌）。
-- 同步导出到 `/sdcard/Download/DSH-Go/`：`rootd.token`、`aroot.conf`、`aroot`、`mcp/rootd-mcp.mjs`、`mcp/mcp-config.json`。
+- 同步导出到 `/sdcard/Download/DSH-Go/`：`rootd.token`、`aroot.conf`、`aroot`、`mcp/rootd-mcp.mjs`、`mcp/mcp-config.json`、`skills/`。
+- 内置两份「使用本模块」的 AI 技能包：`dsh-go-rootd-aroot` 与 `dsh-go-rootd-mcp`，在 WebUI「AI 技能包」卡片中可一键下载到 sdcard 或安装到 DSH 技能目录。
 
 ---
 
 ## 安装
 
 ### 1. 刷入模块（KernelSU）
-把发布包 `dsh-go-rootd-v1.0.0.zip`（Releases 附件，或本地 `sh build.sh` 生成的 `dist/`）复制到手机，在 **KernelSU 管理器 → 模块 → 安装** 选择该 zip，然后重启。
+把发布包 `dsh-go-rootd-v1.1.0.zip`（Releases 附件，或本地 `sh build.sh` 生成的 `dist/`）复制到手机，在 **KernelSU 管理器 → 模块 → 安装** 选择该 zip，然后重启。
 
 命令行安装（已 root）：
 
 ```sh
-su -c 'ksud module install /sdcard/Download/DSH-Go/dsh-go-rootd-v1.0.0.zip'
+su -c 'ksud module install /sdcard/Download/DSH-Go/dsh-go-rootd-v1.1.0.zip'
 su -c 'reboot'
 ```
 
@@ -118,6 +121,19 @@ aroot 'id'
 MCP 服务通过本地 `rootd` 执行，**权限 = root（UID 0），无确认卡**。支持的工具见上表，全部经同一个 MCP 入口调用。
 
 ---
+
+## AI 技能包（Skill）
+
+模块内置两份教 AI「如何使用本模块」的技能包（不是改模块源码的教程），可在 WebUI 概览页「AI 技能包」卡片中下载（导出到 sdcard）或一键安装到 DSH 技能目录：
+
+| 技能 | 适用 | 导出位置 |
+|---|---|---|
+| `dsh-go-rootd-aroot` | 用 `aroot` 客户端执行 Android root 命令、管理 rootd 通道 | `/sdcard/Download/DSH-Go/skills/dsh-go-rootd-aroot/SKILL.md`，zip：`/sdcard/Download/DSH-Go/skills/dsh-go-rootd-aroot.zip` |
+| `dsh-go-rootd-mcp` | 用 MCP 工具（16 个）执行 Android root 命令、管理通道 | `/sdcard/Download/DSH-Go/skills/dsh-go-rootd-mcp/SKILL.md`，zip：`/sdcard/Download/DSH-Go/skills/dsh-go-rootd-mcp.zip` |
+
+- WebUI 点「下载」调用 `ctl export-skills` 重新导出并提示路径；「安装技能到 DSH 技能目录」调用 `ctl install-skills`，写入 Ubuntu rootfs 的 `/root/.dsh/skills/dsh-go-rootd-aroot/` 与 `/root/.dsh/skills/dsh-go-rootd-mcp/`（新开对话或刷新技能列表后生效）。
+- zip 内顶层目录即技能名（`dsh-go-rootd-aroot/SKILL.md` 等），解压到任意 agent 的 skills 目录即可使用。
+- 也可用 MCP 工具 `rootd_export_skills`、`rootd_install_skills` 或 `ctl export-skills [aroot|mcp|all]`、`ctl install-skills`。
 
 ## 配置
 
@@ -203,7 +219,11 @@ dsh-go-rootd/
 │   ├── ctl                  # 管理脚本（status/start/...）
 │   └── aroot                # Ubuntu 客户端（client/aroot 副本）
 ├── client/aroot             # Ubuntu 侧 Python 客户端源码
-├── mcp/rootd-mcp.mjs        # MCP stdio 服务端（Node，零依赖）
+├── mcp/rootd-mcp.mjs        # MCP stdio 服务端（Node，零依赖，16 个工具）
+├── skills/                  # 内置 AI 技能包（如何使用本模块）
+│   ├── aroot/SKILL.md       # aroot 版
+│   ├── mcp/SKILL.md         # MCP 版
+│   └── dist/                # 构建生成的 zip 包（dsh-go-rootd-aroot.zip / dsh-go-rootd-mcp.zip）
 ├── webroot/                 # KernelSU WebUI
 │   ├── index.html
 │   ├── styles.css
@@ -230,6 +250,9 @@ dsh-go-rootd/
 | `/sdcard/Download/DSH-Go/aroot` | Ubuntu 客户端副本 |
 | `/sdcard/Download/DSH-Go/mcp/rootd-mcp.mjs` | MCP 服务端 |
 | `/sdcard/Download/DSH-Go/mcp/mcp-config.json` | MCP 客户端配置示例 |
+| `/sdcard/Download/DSH-Go/skills/dsh-go-rootd-aroot/SKILL.md`、`.../dsh-go-rootd-aroot.zip` | aroot 版技能包（导出） |
+| `/sdcard/Download/DSH-Go/skills/dsh-go-rootd-mcp/SKILL.md`、`.../dsh-go-rootd-mcp.zip` | MCP 版技能包（导出） |
+| `/root/.dsh/skills/dsh-go-rootd-aroot/`、`/root/.dsh/skills/dsh-go-rootd-mcp/`（Ubuntu rootfs） | 安装到 DSH 的技能目录 |
 | `/usr/local/bin/aroot` | 安装到 DSH Go Ubuntu rootfs 的客户端（由 `ctl install-client` 复制） |
 
 ---
@@ -240,7 +263,7 @@ dsh-go-rootd/
 
 ```sh
 sh build.sh
-# -> dist/dsh-go-rootd-v1.0.0.zip
+# -> dist/dsh-go-rootd-v1.1.0.zip
 ```
 
 `build.sh` 会在 `${TMPDIR:-/tmp}` 中暂存文件、设置好可执行位再打包（`/sdcard` 为 noexec，不能直接打包或执行）。

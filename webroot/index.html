@@ -104,7 +104,22 @@
         <li><code>rootd_status</code><span>状态 · 配置 · 日志 · 令牌</span></li>
         <li><code>rootd_ctl</code><span>全部 ctl 管理命令</span></li>
       </ul>
-      <p class="muted small" style="margin-top:8px">共 14 个工具：android_shell / rootd_status / rootd_start / rootd_stop / rootd_restart / rootd_config_get / rootd_config_set / rootd_rotate_token / rootd_logs / rootd_clear_logs / rootd_selftest / rootd_export_mcp / rootd_install_client / rootd_ctl</p>
+      <p class="muted small" style="margin-top:8px">共 16 个工具：android_shell / rootd_status / rootd_start / rootd_stop / rootd_restart / rootd_config_get / rootd_config_set / rootd_rotate_token / rootd_logs / rootd_clear_logs / rootd_selftest / rootd_export_mcp / rootd_install_client / rootd_export_skills / rootd_install_skills / rootd_ctl</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>AI 技能包</h3><span class="tag" id="tag-skills">检查中</span></div>
+      <p class="muted small">内置两份「使用本模块」的 AI Skill：教其他 AI 怎样经本通道执行 Android root 命令并管理通道。分 aroot 版与 MCP 版，可下载到 sdcard 或直接安装到 DSH 技能目录。</p>
+      <div class="skill-row">
+        <div class="skill-info"><strong>aroot 版</strong><span class="mono">dsh-go-rootd-aroot</span></div>
+        <button id="btn-skill-aroot" class="btn btn-secondary" type="button">下载</button>
+      </div>
+      <div class="skill-row">
+        <div class="skill-info"><strong>MCP 版</strong><span class="mono">dsh-go-rootd-mcp</span></div>
+        <button id="btn-skill-mcp" class="btn btn-secondary" type="button">下载</button>
+      </div>
+      <div class="code-line"><span class="mono break" id="d-skills">—</span></div>
+      <button id="btn-install-skills" class="btn btn-ghost full" type="button">安装技能到 DSH 技能目录</button>
     </div>
 
     <div class="card">

@@ -26,6 +26,8 @@ BIN=$MODDIR/bin/rootd
 CLI=$MODDIR/bin/rootdcli
 AROOT=$MODDIR/bin/aroot
 MCP_SRC=$MODDIR/mcp/rootd-mcp.mjs
+SKILL_SRC=$MODDIR/skills
+SKILLS_DIR=$CLIENT_DIR/skills
 CLIENT_CONF=$CLIENT_DIR/aroot.conf
 MCP_DIR=$CLIENT_DIR/mcp
 
@@ -157,6 +159,24 @@ sync_mcp_files() {
   return 0
 }
 
+sync_skills_files() {
+  mkdir -p "$SKILLS_DIR" 2>/dev/null
+  [ -d "$SKILLS_DIR" ] || return 1
+  _ok=0
+  for _s in aroot mcp; do
+    _name="dsh-go-rootd-$_s"
+    mkdir -p "$SKILLS_DIR/$_name" 2>/dev/null
+    if [ -f "$SKILL_SRC/$_s/SKILL.md" ]; then
+      cp "$SKILL_SRC/$_s/SKILL.md" "$SKILLS_DIR/$_name/SKILL.md" 2>/dev/null && chmod 644 "$SKILLS_DIR/$_name/SKILL.md" 2>/dev/null
+      [ -f "$SKILLS_DIR/$_name/SKILL.md" ] && _ok=$((_ok + 1))
+    fi
+    if [ -f "$SKILL_SRC/dist/$_name.zip" ]; then
+      cp "$SKILL_SRC/dist/$_name.zip" "$SKILLS_DIR/$_name.zip" 2>/dev/null
+    fi
+  done
+  [ "$_ok" = "2" ]
+}
+
 export_client_files() {
   mkdir -p "$CLIENT_DIR" 2>/dev/null
   [ -d "$CLIENT_DIR" ] || return 1
@@ -166,6 +186,7 @@ export_client_files() {
   fi
   sync_aroot_conf
   sync_mcp_files
+  sync_skills_files >/dev/null 2>&1
   return 0
 }
 
@@ -208,12 +229,15 @@ emit_status() {
   _autos=$(bool test "$AUTO_START" = "1")
   _ubuntuc=$(bool test -f "$ROOTFS/usr/local/bin/aroot")
   _mcpexists=$(bool test -f "$MCP_DIR/rootd-mcp.mjs")
-  printf '{"ok":true,"module":"dsh-go-rootd","version":"%s","running":%s,"pid":%s,"port":%s,"token_file":"%s","token_exists":%s,"token_size":%s,"auto_start":%s,"uptime_s":%s,"data_dir":"%s","log_file":"%s","history_file":"%s","binary":"%s","ubuntu_client":%s,"mcp_server":"%s","mcp_exists":%s,"client_conf":"%s","rootfs":"%s"}\n' \
+  _skills_exported=$(bool test -f "$SKILLS_DIR/dsh-go-rootd-aroot/SKILL.md" -a -f "$SKILLS_DIR/dsh-go-rootd-mcp/SKILL.md")
+  _skills_installed=$(bool test -f "$ROOTFS/root/.dsh/skills/dsh-go-rootd-aroot/SKILL.md" -a -f "$ROOTFS/root/.dsh/skills/dsh-go-rootd-mcp/SKILL.md")
+  printf '{"ok":true,"module":"dsh-go-rootd","version":"%s","running":%s,"pid":%s,"port":%s,"token_file":"%s","token_exists":%s,"token_size":%s,"auto_start":%s,"uptime_s":%s,"data_dir":"%s","log_file":"%s","history_file":"%s","binary":"%s","ubuntu_client":%s,"mcp_server":"%s","mcp_exists":%s,"skills_dir":"%s","skills_exported":%s,"skills_installed":%s,"client_conf":"%s","rootfs":"%s"}\n' \
     "$(json_escape "$VERSION")" "$_running" "$_pidj" "$PORT" \
     "$(json_escape "$TOKEN_FILE")" "$_texists" "${_tsize:-0}" "$_autos" "$_uptime" \
     "$(json_escape "$DATA")" "$(json_escape "$LOG")" "$(json_escape "$HIST")" \
     "$(json_escape "$BIN")" "$_ubuntuc" "$(json_escape "$MCP_DIR/rootd-mcp.mjs")" \
-    "$_mcpexists" "$(json_escape "$CLIENT_CONF")" "$(json_escape "$ROOTFS")"
+    "$_mcpexists" "$(json_escape "$SKILLS_DIR")" "$_skills_exported" "$_skills_installed" \
+    "$(json_escape "$CLIENT_CONF")" "$(json_escape "$ROOTFS")"
 }
 
 stop_rootd() {
@@ -415,6 +439,60 @@ case "$CMD" in
     json_ok
     ;;
 
+  export-skills)
+    _arg=${1:-all}
+    case "$_arg" in aroot|mcp|all) : ;; *)
+      json_err "版本必须是 aroot、mcp 或 all"
+      exit 2
+      ;;
+    esac
+    if sync_skills_files; then
+      printf '{"ok":true,"arch":"%s","skills_dir":"%s","aroot_skill":"%s","mcp_skill":"%s","aroot_zip":"%s","mcp_zip":"%s"}\n' \
+        "$_arg" "$(json_escape "$SKILLS_DIR")" \
+        "$(json_escape "$SKILLS_DIR/dsh-go-rootd-aroot/SKILL.md")" \
+        "$(json_escape "$SKILLS_DIR/dsh-go-rootd-mcp/SKILL.md")" \
+        "$(json_escape "$SKILLS_DIR/dsh-go-rootd-aroot.zip")" \
+        "$(json_escape "$SKILLS_DIR/dsh-go-rootd-mcp.zip")"
+    else
+      json_err "导出技能包失败（缺少模块 skills 文件）"
+      exit 1
+    fi
+    ;;
+
+  install-skills)
+    if sync_skills_files; then
+      _root_skills="$ROOTFS/root/.dsh/skills"
+      _installed=false
+      if [ -d "$ROOTFS/root/.dsh" ]; then
+        _owner=$(stat -c '%u:%g' "$ROOTFS/root/.dsh/skills" 2>/dev/null)
+        mkdir -p "$_root_skills" 2>/dev/null
+        _ok=0
+        for _s in aroot mcp; do
+          _name="dsh-go-rootd-$_s"
+          mkdir -p "$_root_skills/$_name" 2>/dev/null
+          if [ -f "$SKILL_SRC/$_s/SKILL.md" ] && cp "$SKILL_SRC/$_s/SKILL.md" "$_root_skills/$_name/SKILL.md" 2>/dev/null; then
+            chmod 644 "$_root_skills/$_name/SKILL.md" 2>/dev/null
+            chmod 755 "$_root_skills/$_name" 2>/dev/null
+            # Must be owned by the DSH Go app UID, otherwise the in-app skill loader
+            # (running as the app uid) cannot traverse root-owned 700 directories.
+            if [ -n "$_owner" ]; then
+              chown -R "$_owner" "$_root_skills/$_name" 2>/dev/null
+            fi
+            _ok=$((_ok + 1))
+          fi
+        done
+        [ "$_ok" = "2" ] && _installed=true
+      fi
+      printf '{"ok":true,"installed":%s,"skills_dir":"%s","rootfs_skills":"%s","aroot_skill":"%s","mcp_skill":"%s"}\n' \
+        "$_installed" "$(json_escape "$SKILLS_DIR")" "$(json_escape "$_root_skills")" \
+        "$(json_escape "$SKILLS_DIR/dsh-go-rootd-aroot/SKILL.md")" \
+        "$(json_escape "$SKILLS_DIR/dsh-go-rootd-mcp/SKILL.md")"
+    else
+      json_err "导出技能包失败（缺少模块 skills 文件）"
+      exit 1
+    fi
+    ;;
+
   export-mcp)
     if export_mcp_only; then
       printf '{"ok":true,"mcp_server":"%s","config":"%s"}\n' \
@@ -432,6 +510,8 @@ case "$CMD" in
       mkdir -p "$ROOTFS/usr/local/bin" 2>/dev/null
       if [ -f "$AROOT" ] && cp "$AROOT" "$ROOTFS/usr/local/bin/aroot" 2>/dev/null; then
         chmod 755 "$ROOTFS/usr/local/bin/aroot" 2>/dev/null
+        _uowner=$(stat -c '%u:%g' "$ROOTFS/usr/local/bin" 2>/dev/null)
+        [ -n "$_uowner" ] && chown "$_uowner" "$ROOTFS/usr/local/bin/aroot" 2>/dev/null
         _ub=true
       fi
     fi

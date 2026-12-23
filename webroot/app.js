@@ -209,6 +209,13 @@ function renderStatus(st) {
   tagUb.textContent = st.ubuntu_client ? '已安装' : '未安装';
   tagUb.className = 'tag ' + (st.ubuntu_client ? 'ok' : 'warn');
 
+  var tagSkills = $('#tag-skills');
+  if (tagSkills) {
+    tagSkills.textContent = st.skills_exported ? '已导出' : '未导出';
+    tagSkills.className = 'tag ' + (st.skills_exported ? 'ok' : 'warn');
+  }
+  setText('#d-skills', st.skills_dir || '—');
+
   setText('#about-version', st.version || 'unknown');
 
   if (!state.formDirty && state.view !== 'settings') {
@@ -312,6 +319,24 @@ async function onInstallClient(ev) {
     var res = await ctlJson(['install-client']);
     if (res.installed) toast('Ubuntu 客户端与 MCP 已安装', 'success', 3200);
     else toast('已导出到 sdcard（未找到 DSH Go 的 Ubuntu 环境）', 'info', 3600);
+  });
+}
+
+async function onExportSkill(ev, version) {
+  var btn = ev.currentTarget;
+  await withBusy(btn, async function () {
+    var res = await ctlJson(['export-skills', version]);
+    var path = version === 'mcp' ? res.mcp_skill : res.aroot_skill;
+    toast((version === 'mcp' ? 'MCP 版' : 'aroot 版') + '技能已导出：' + path, 'success', 3600);
+  });
+}
+
+async function onInstallSkills(ev) {
+  var btn = ev.currentTarget;
+  await withBusy(btn, async function () {
+    var res = await ctlJson(['install-skills']);
+    if (res.installed) toast('两份技能已安装到 DSH 技能目录', 'success', 3200);
+    else toast('已导出到 sdcard（未找到 DSH 技能目录）', 'info', 3600);
   });
 }
 
@@ -679,6 +704,9 @@ function init() {
   $('#btn-copy-config').addEventListener('click', onCopyConfig);
   $('#btn-install-client').addEventListener('click', onInstallClient);
   $('#btn-install-client-2').addEventListener('click', onInstallClient);
+  $('#btn-skill-aroot').addEventListener('click', function (ev) { onExportSkill(ev, 'aroot'); });
+  $('#btn-skill-mcp').addEventListener('click', function (ev) { onExportSkill(ev, 'mcp'); });
+  $('#btn-install-skills').addEventListener('click', onInstallSkills);
   $('#btn-refresh').addEventListener('click', onRefresh);
   $('#btn-rotate').addEventListener('click', onRotate);
 

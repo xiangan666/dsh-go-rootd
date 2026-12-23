@@ -387,6 +387,23 @@ body {
   border: 1px solid rgba(56, 189, 248, 0.2);
 }
 .tool-list span { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--chip-bg);
+}
+.skill-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.skill-info strong { font-size: 12.5px; font-weight: 650; }
+.skill-info .mono { font-size: 10.5px; color: var(--muted); }
+.skill-row .btn { flex: none; min-height: 34px; padding: 0 15px; border-radius: 11px; font-size: 12px; }
+.skill-row + .skill-row { margin-top: 7px; }
+#d-skills { color: var(--muted); }
 
 /* ------------------------------- terminal ----------------------------- */
 .term-card {

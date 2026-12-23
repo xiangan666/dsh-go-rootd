@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 
 const SERVER_NAME = 'dsh-go-rootd';
-const SERVER_VERSION = '1.0.0';
+const SERVER_VERSION = '1.1.0';
 const CTL = process.env.DSH_GO_ROOTD_CTL || '/data/adb/modules/dsh-go-rootd/bin/ctl';
 const DEFAULT_CONF = '/sdcard/Download/DSH-Go/aroot.conf';
 const DEFAULT_PORT = 39271;
@@ -396,6 +396,31 @@ const TOOLS = [
     annotations: { title: 'rootd Install Client', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     async handler() {
       try { return await ctlText(['install-client']); } catch (e) { return errText(e.message); }
+    },
+  },
+  {
+    name: 'rootd_export_skills',
+    description: '把内置的两份“使用本模块”AI 技能包（aroot 版与 MCP 版）导出到 /sdcard/Download/DSH-Go/skills/，返回 SKILL.md 与 zip 包路径。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        edition: { type: 'string', enum: ['aroot', 'mcp', 'all'], default: 'all', description: '仅提示需要哪一版；导出同时包含两版' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: 'rootd Export Skills', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async handler(args) {
+      const ed = args?.edition === 'aroot' || args?.edition === 'mcp' ? args.edition : 'all';
+      try { return await ctlText(['export-skills', ed]); } catch (e) { return errText(e.message); }
+    },
+  },
+  {
+    name: 'rootd_install_skills',
+    description: '把内置的两份技能包安装到 DSH 的 Ubuntu 技能目录（/root/.dsh/skills/ 下 dsh-go-rootd-aroot 与 dsh-go-rootd-mcp），并同时导出到 /sdcard/Download/DSH-Go/skills/。',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { title: 'rootd Install Skills', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async handler() {
+      try { return await ctlText(['install-skills']); } catch (e) { return errText(e.message); }
     },
   },
   {
