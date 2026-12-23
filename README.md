@@ -42,7 +42,7 @@
 | `rootd_export_mcp` | 导出 MCP 服务端脚本与客户端配置到 sdcard |
 | `rootd_install_client` | 导出并安装 Ubuntu `aroot` 客户端到 DSH Go rootfs |
 | `rootd_export_skills` | 导出两份「使用本模块」AI 技能包（aroot 版 / MCP 版）到 `/sdcard/Download/DSH-Go/skills/` |
-| `rootd_install_skills` | 安装两份技能包到 DSH 的 Ubuntu 技能目录（`/root/.dsh/skills/`） |
+| `rootd_install_skills` | 安装技能包到 DSH 的 Ubuntu 技能目录（默认只装 aroot 版，`edition` 可传 mcp / all） |
 | `rootd_ctl` | 通用入口：把任意参数传给 Android 侧 `ctl`（覆盖全部及未来子命令） |
 
 ### Ubuntu 客户端 `aroot`
@@ -54,7 +54,7 @@
 - KernelSU 模块标准结构，支持 `customize.sh`、`post-fs-data.sh`、`service.sh`（开机等待 `sys.boot_completed` 后自启）、`action.sh`、`uninstall.sh`。
 - 运行数据在 `/data/adb/dsh-go-rootd/`（升级模块不丢配置、日志、令牌）。
 - 同步导出到 `/sdcard/Download/DSH-Go/`：`rootd.token`、`aroot.conf`、`aroot`、`mcp/rootd-mcp.mjs`、`mcp/mcp-config.json`、`skills/`。
-- 内置两份「使用本模块」的 AI 技能包：`dsh-go-rootd-aroot` 与 `dsh-go-rootd-mcp`，在 WebUI「AI 技能包」卡片中可一键下载到 sdcard 或安装到 DSH 技能目录。
+- 内置两份「使用本模块」的 AI 技能包：`dsh-go-rootd-aroot` 与 `dsh-go-rootd-mcp`，在 WebUI「AI 技能包」卡片中可下载到 sdcard；**DSH 全局默认只安装 aroot 版**，MCP 版按需安装。
 
 ---
 
@@ -131,9 +131,9 @@ MCP 服务通过本地 `rootd` 执行，**权限 = root（UID 0），无确认�
 | `dsh-go-rootd-aroot` | 用 `aroot` 客户端执行 Android root 命令、管理 rootd 通道 | `/sdcard/Download/DSH-Go/skills/dsh-go-rootd-aroot/SKILL.md`，zip：`/sdcard/Download/DSH-Go/skills/dsh-go-rootd-aroot.zip` |
 | `dsh-go-rootd-mcp` | 用 MCP 工具（16 个）执行 Android root 命令、管理通道 | `/sdcard/Download/DSH-Go/skills/dsh-go-rootd-mcp/SKILL.md`，zip：`/sdcard/Download/DSH-Go/skills/dsh-go-rootd-mcp.zip` |
 
-- WebUI 点「下载」调用 `ctl export-skills` 重新导出并提示路径；「安装技能到 DSH 技能目录」调用 `ctl install-skills`，写入 Ubuntu rootfs 的 `/root/.dsh/skills/dsh-go-rootd-aroot/` 与 `/root/.dsh/skills/dsh-go-rootd-mcp/`（新开对话或刷新技能列表后生效）。
+- WebUI 点「下载」调用 `ctl export-skills` 重新导出并提示路径；「安装 aroot 版到 DSH 技能目录」调用 `ctl install-skills`（默认 aroot），写入 Ubuntu rootfs 的 `/root/.dsh/skills/dsh-go-rootd-aroot/`；需要 MCP 版时用 `ctl install-skills mcp`（或 `all` 装两版）。新开对话或刷新技能列表后生效。
 - zip 内顶层目录即技能名（`dsh-go-rootd-aroot/SKILL.md` 等），解压到任意 agent 的 skills 目录即可使用。
-- 也可用 MCP 工具 `rootd_export_skills`、`rootd_install_skills` 或 `ctl export-skills [aroot|mcp|all]`、`ctl install-skills`。
+- 也可用 MCP 工具 `rootd_export_skills`、`rootd_install_skills` 或 `ctl export-skills [aroot|mcp|all]`、`ctl install-skills [aroot|mcp|all]`（默认 `aroot`）。
 
 ## 配置
 

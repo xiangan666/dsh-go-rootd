@@ -230,7 +230,7 @@ emit_status() {
   _ubuntuc=$(bool test -f "$ROOTFS/usr/local/bin/aroot")
   _mcpexists=$(bool test -f "$MCP_DIR/rootd-mcp.mjs")
   _skills_exported=$(bool test -f "$SKILLS_DIR/dsh-go-rootd-aroot/SKILL.md" -a -f "$SKILLS_DIR/dsh-go-rootd-mcp/SKILL.md")
-  _skills_installed=$(bool test -f "$ROOTFS/root/.dsh/skills/dsh-go-rootd-aroot/SKILL.md" -a -f "$ROOTFS/root/.dsh/skills/dsh-go-rootd-mcp/SKILL.md")
+  _skills_installed=$(bool test -f "$ROOTFS/root/.dsh/skills/dsh-go-rootd-aroot/SKILL.md")
   printf '{"ok":true,"module":"dsh-go-rootd","version":"%s","running":%s,"pid":%s,"port":%s,"token_file":"%s","token_exists":%s,"token_size":%s,"auto_start":%s,"uptime_s":%s,"data_dir":"%s","log_file":"%s","history_file":"%s","binary":"%s","ubuntu_client":%s,"mcp_server":"%s","mcp_exists":%s,"skills_dir":"%s","skills_exported":%s,"skills_installed":%s,"client_conf":"%s","rootfs":"%s"}\n' \
     "$(json_escape "$VERSION")" "$_running" "$_pidj" "$PORT" \
     "$(json_escape "$TOKEN_FILE")" "$_texists" "${_tsize:-0}" "$_autos" "$_uptime" \
@@ -466,8 +466,21 @@ case "$CMD" in
       if [ -d "$ROOTFS/root/.dsh" ]; then
         _owner=$(stat -c '%u:%g' "$ROOTFS/root/.dsh/skills" 2>/dev/null)
         mkdir -p "$_root_skills" 2>/dev/null
+        _want=${1:-aroot}
+        case "$_want" in aroot|mcp|all) : ;; *)
+          json_err "安装版本必须是 aroot、mcp 或 all（默认 aroot）"
+          exit 2
+          ;;
+        esac
+        case "$_want" in
+          aroot) _list="aroot" ;;
+          mcp) _list="mcp" ;;
+          all) _list="aroot mcp" ;;
+        esac
+        _want_count=0
+        for _x in $_list; do _want_count=$((_want_count + 1)); done
         _ok=0
-        for _s in aroot mcp; do
+        for _s in $_list; do
           _name="dsh-go-rootd-$_s"
           mkdir -p "$_root_skills/$_name" 2>/dev/null
           if [ -f "$SKILL_SRC/$_s/SKILL.md" ] && cp "$SKILL_SRC/$_s/SKILL.md" "$_root_skills/$_name/SKILL.md" 2>/dev/null; then
@@ -481,10 +494,10 @@ case "$CMD" in
             _ok=$((_ok + 1))
           fi
         done
-        [ "$_ok" = "2" ] && _installed=true
+        [ "$_ok" = "$_want_count" ] && _installed=true
       fi
-      printf '{"ok":true,"installed":%s,"skills_dir":"%s","rootfs_skills":"%s","aroot_skill":"%s","mcp_skill":"%s"}\n' \
-        "$_installed" "$(json_escape "$SKILLS_DIR")" "$(json_escape "$_root_skills")" \
+      printf '{"ok":true,"installed":%s,"edition":"%s","skills_dir":"%s","rootfs_skills":"%s","aroot_skill":"%s","mcp_skill":"%s"}\n' \
+        "$_installed" "$_want" "$(json_escape "$SKILLS_DIR")" "$(json_escape "$_root_skills")" \
         "$(json_escape "$SKILLS_DIR/dsh-go-rootd-aroot/SKILL.md")" \
         "$(json_escape "$SKILLS_DIR/dsh-go-rootd-mcp/SKILL.md")"
     else

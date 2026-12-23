@@ -335,7 +335,7 @@ async function onInstallSkills(ev) {
   var btn = ev.currentTarget;
   await withBusy(btn, async function () {
     var res = await ctlJson(['install-skills']);
-    if (res.installed) toast('两份技能已安装到 DSH 技能目录', 'success', 3200);
+    if (res.installed) toast('aroot 版技能已安装到 DSH 技能目录', 'success', 3200);
     else toast('已导出到 sdcard（未找到 DSH 技能目录）', 'info', 3600);
   });
 }

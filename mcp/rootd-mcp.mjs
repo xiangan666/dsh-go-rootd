@@ -416,11 +416,18 @@ const TOOLS = [
   },
   {
     name: 'rootd_install_skills',
-    description: '把内置的两份技能包安装到 DSH 的 Ubuntu 技能目录（/root/.dsh/skills/ 下 dsh-go-rootd-aroot 与 dsh-go-rootd-mcp），并同时导出到 /sdcard/Download/DSH-Go/skills/。',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    description: '把技能包安装到 DSH 的 Ubuntu 技能目录（/root/.dsh/skills/）。默认只安装 aroot 版（dsh-go-rootd-aroot）；edition 传 mcp 或 all 可安装 MCP 版/两版。并同时导出到 /sdcard/Download/DSH-Go/skills/。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        edition: { type: 'string', enum: ['aroot', 'mcp', 'all'], default: 'aroot', description: '要安装到 DSH 的版本，默认 aroot' },
+      },
+      additionalProperties: false,
+    },
     annotations: { title: 'rootd Install Skills', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    async handler() {
-      try { return await ctlText(['install-skills']); } catch (e) { return errText(e.message); }
+    async handler(args) {
+      const ed = args?.edition === 'mcp' || args?.edition === 'all' ? args.edition : 'aroot';
+      try { return await ctlText(['install-skills', ed]); } catch (e) { return errText(e.message); }
     },
   },
   {
