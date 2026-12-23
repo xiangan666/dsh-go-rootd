@@ -9,11 +9,11 @@
 
 ## 适用范围
 
-- **设备**：arm64 Android + KernelSU root。已真机验证：Xiaomi 18 / Android 17 / KernelSU 管理器 v3.3.2（模块 v1.1.0）。非 arm64 或没有 KernelSU 的设备不适用。
+- **设备**：arm64 Android + KernelSU root。已在 Xiaomi 18 / Android 17 / KernelSU 管理器 v3.3.2 上真机验证。非 arm64 或没有 KernelSU 的设备不适用。
 - **客户端**：Ubuntu 侧 `aroot` 需要 Python 3；MCP 需要 Node.js 18+（零依赖）；WebUI 在 KernelSU 管理器中打开，普通浏览器不可用。
 - **网络与路径**：`rootd` 只监听 `127.0.0.1`；令牌与客户端配置路径必须在 DSH Go 的 Ubuntu 可读的位置（默认 `/sdcard/Download/DSH-Go/`）。
 - **权限边界**：通道以 UID 0 执行 Android 命令且不限制命令内容；拿到令牌或接入 MCP 即等价持有 root，请仅用于本机自用或已获授权的设备。
-- **版本**：当前发布 `v1.1.0`，完整变更见 [CHANGELOG.md](CHANGELOG.md)。
+- **版本**：当前发布 `v1.1.1`，完整变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
@@ -69,12 +69,12 @@
 ## 安装
 
 ### 1. 刷入模块（KernelSU）
-把发布包 `dsh-go-rootd-v1.1.0.zip`（Releases 附件，或本地 `sh build.sh` 生成的 `dist/`）复制到手机，在 **KernelSU 管理器 → 模块 → 安装** 选择该 zip，然后重启。
+把发布包 `dsh-go-rootd-v1.1.1.zip`（Releases 附件，或本地 `sh build.sh` 生成的 `dist/`）复制到手机，在 **KernelSU 管理器 → 模块 → 安装** 选择该 zip，然后重启。
 
 命令行安装（已 root）：
 
 ```sh
-su -c 'ksud module install /sdcard/Download/DSH-Go/dsh-go-rootd-v1.1.0.zip'
+su -c 'ksud module install /sdcard/Download/DSH-Go/dsh-go-rootd-v1.1.1.zip'
 su -c 'reboot'
 ```
 
@@ -281,7 +281,7 @@ dsh-go-rootd/
 
 ```sh
 sh build.sh
-# -> dist/dsh-go-rootd-v1.1.0.zip
+# -> dist/dsh-go-rootd-v1.1.1.zip
 ```
 
 `build.sh` 会在 `${TMPDIR:-/tmp}` 中暂存文件、设置好可执行位再打包（`/sdcard` 为 noexec，不能直接打包或执行）。

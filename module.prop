@@ -1,6 +1,6 @@
 id=dsh-go-rootd
 name=DSH Go Root 通道
-version=v1.1.0
-versionCode=10100
+version=v1.1.1
+versionCode=10101
 author=相安 3199912548@qq.com
 description=为 DSH Go 手机环境提供免确认本地 root 通道：rootd 守护进程 + 精美 WebUI 控制台 + 完整 MCP 服务（其他 AI 统一经 MCP 调用）。仅监听 127.0.0.1，令牌鉴权，执行身份 UID 0。
