@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>DSH Go · Root 通道</title>
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('dsh-rootd-theme');
+    if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true">
+  <span class="orb orb-a"></span>
+  <span class="orb orb-b"></span>
+  <span class="orb orb-c"></span>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+    </div>
+    <div class="brand-text">
+      <h1>DSH Go <span>Root 通道</span></h1>
+      <p id="header-meta">KernelSU 模块 · UID 0</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <button id="btn-theme" class="icon-btn" type="button" title="切换主题" aria-label="切换主题">
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+    </button>
+    <button id="btn-refresh" class="icon-btn" type="button" title="刷新状态" aria-label="刷新状态">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+    </button>
+  </div>
+</header>
+
+<div id="ksu-warning" class="banner warn hidden">未检测到 KernelSU WebUI 接口，请在 KernelSU 管理器中打开本模块页面。</div>
+
+<main class="container">
+
+  <!-- ============================ 概览 ============================ -->
+  <section id="view-home" class="view active" data-view="home">
+    <div class="hero card" id="hero">
+      <div class="hero-top">
+        <div class="status-pill" id="status-pill"><span class="dot"></span><span id="status-text">正在连接…</span></div>
+        <span class="hero-chip mono" id="hero-port">127.0.0.1:39271</span>
+      </div>
+      <h2 class="hero-title">本地 rootd 通道</h2>
+      <p class="hero-sub" id="hero-sub">免确认执行 Android root 命令 · 仅本机回环监听</p>
+      <div class="metrics">
+        <div class="metric"><span class="metric-label">PID</span><span class="metric-value" id="m-pid">—</span></div>
+        <div class="metric"><span class="metric-label">端口</span><span class="metric-value" id="m-port">—</span></div>
+        <div class="metric"><span class="metric-label">已运行</span><span class="metric-value" id="m-uptime">—</span></div>
+      </div>
+      <div class="hero-actions">
+        <button id="btn-toggle" class="btn btn-primary" type="button">
+          <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5"/></svg>
+          <span id="btn-toggle-label">启动 rootd</span>
+        </button>
+        <button id="btn-stop" class="btn btn-danger" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+          <span>停止</span>
+        </button>
+        <button id="btn-selftest" class="btn btn-ghost" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>自检</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>通道详情</h3><span class="tag" id="tag-version">—</span></div>
+      <dl class="kv">
+        <div><dt>监听地址</dt><dd class="mono" id="d-listen">—</dd></div>
+        <div><dt>执行身份</dt><dd><span class="badge-root">UID 0 · root</span></dd></div>
+        <div class="stack"><dt>令牌文件</dt><dd class="mono break" id="d-token">—</dd></div>
+        <div><dt>令牌状态</dt><dd id="d-token-state">—</dd></div>
+        <div class="stack"><dt>数据目录</dt><dd class="mono break" id="d-data">—</dd></div>
+        <div class="stack"><dt>守护进程</dt><dd class="mono break" id="d-binary">—</dd></div>
+        <div class="stack"><dt>客户端配置</dt><dd class="mono break" id="d-conf">—</dd></div>
+      </dl>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>MCP 服务</h3><span class="tag" id="tag-mcp">检查中</span></div>
+      <p class="muted small">其他 AI 通过 MCP 协议即可调用本通道的全部能力：完整 root 权限的命令执行、启停、配置、令牌、日志、客户端安装与自检。</p>
+      <div class="code-line"><span class="mono break" id="d-mcp">—</span></div>
+      <div class="row gap">
+        <button id="btn-export-mcp" class="btn btn-secondary" type="button">导出 MCP 文件</button>
+        <button id="btn-copy-config" class="btn btn-ghost" type="button">复制客户端配置</button>
+      </div>
+      <ul class="tool-list">
+        <li><code>android_shell</code><span>root 命令执行（最长 1 小时）</span></li>
+        <li><code>rootd_status</code><span>状态 · 配置 · 日志 · 令牌</span></li>
+        <li><code>rootd_ctl</code><span>全部 ctl 管理命令</span></li>
+      </ul>
+      <p class="muted small" style="margin-top:8px">共 14 个工具：android_shell / rootd_status / rootd_start / rootd_stop / rootd_restart / rootd_config_get / rootd_config_set / rootd_rotate_token / rootd_logs / rootd_clear_logs / rootd_selftest / rootd_export_mcp / rootd_install_client / rootd_ctl</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Ubuntu 客户端</h3><span class="tag" id="tag-ubuntu">检查中</span></div>
+      <p class="muted small">在 Ubuntu 终端用 aroot，或在任何 MCP 客户端里配置本服务，均可免确认调用本通道。</p>
+      <div class="cmd-hint"><code>aroot 'id'</code></div>
+      <button id="btn-install-client" class="btn btn-secondary full" type="button">安装 / 更新 Ubuntu 客户端与 MCP</button>
+    </div>
+  </section>
+
+  <!-- ============================ 终端 ============================ -->
+  <section id="view-term" class="view" data-view="term">
+    <div class="term-card card">
+      <div class="term-toolbar">
+        <div class="term-title">
+          <span class="term-dot red"></span><span class="term-dot amber"></span><span class="term-dot green"></span>
+          <span class="term-caption">rootd 通道 · Android /system/bin/sh</span>
+        </div>
+        <div class="term-tools">
+          <select id="term-timeout" class="select" title="命令超时" aria-label="命令超时">
+            <option value="10000">10s</option>
+            <option value="30000" selected>30s</option>
+            <option value="60000">60s</option>
+            <option value="120000">120s</option>
+            <option value="600000">10m</option>
+            <option value="3600000">1h</option>
+          </select>
+          <button id="term-clear" class="icon-btn small" type="button" title="清空终端" aria-label="清空终端">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="term-out" class="term-out" role="log" aria-live="polite">
+        <div class="term-empty">$ 在这里输入 Android 命令，经 rootd 以 UID 0 免确认执行</div>
+      </div>
+      <form id="term-form" class="term-input-row" autocomplete="off">
+        <span class="prompt">$</span>
+        <input id="term-input" class="term-input" type="text" placeholder="pm list packages | grep kernelsu" spellcheck="false" autocapitalize="off" autocomplete="off" enterkeyhint="send">
+        <button id="term-send" class="send-btn" type="submit" aria-label="执行命令">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </form>
+      <div class="chips-row" id="term-quick"></div>
+      <div class="hist-head"><span>历史命令</span><button id="hist-clear" class="link-btn" type="button">清空</button></div>
+      <div class="chips-row" id="term-history"><span class="muted small">还没有历史命令</span></div>
+    </div>
+  </section>
+
+  <!-- ============================ 日志 ============================ -->
+  <section id="view-logs" class="view" data-view="logs">
+    <div class="card">
+      <div class="card-head">
+        <h3>运行日志</h3>
+        <div class="row gap-sm">
+          <button id="btn-refresh-log" class="icon-btn small" type="button" title="刷新日志" aria-label="刷新日志">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          </button>
+          <button id="btn-clear-log" class="icon-btn small danger" type="button" title="清空日志" aria-label="清空日志">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
+          </button>
+        </div>
+      </div>
+      <pre id="log-daemon" class="log-pre" tabindex="0">切换到日志页时自动加载…</pre>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3>命令历史</h3>
+        <button id="btn-clear-history" class="icon-btn small danger" type="button" title="清空历史" aria-label="清空历史">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
+        </button>
+      </div>
+      <div id="log-history" class="history-list"><div class="muted small">暂无记录</div></div>
+    </div>
+  </section>
+
+  <!-- ============================ 设置 ============================ -->
+  <section id="view-settings" class="view" data-view="settings">
+    <form id="config-form" class="card" autocomplete="off">
+      <div class="card-head"><h3>通道配置</h3><span class="tag">保存后自动应用</span></div>
+      <label class="field">
+        <span>监听端口 <em>127.0.0.1</em></span>
+        <input id="cfg-port" class="input mono" type="number" min="1024" max="65535" step="1" inputmode="numeric" required>
+        <small class="muted">1024–65535；修改后 rootd 自动重启</small>
+      </label>
+      <label class="field">
+        <span>令牌文件路径</span>
+        <input id="cfg-token" class="input mono" type="text" required spellcheck="false" autocapitalize="off">
+        <small class="muted">需在 Ubuntu 可读的位置（如 /sdcard/Download/DSH-Go/rootd.token）</small>
+      </label>
+      <label class="field switch-row">
+        <span><strong>开机自启动</strong><small class="muted">重启手机后由模块 service.sh 自动启动 rootd</small></span>
+        <input id="cfg-autostart" type="checkbox" class="switch">
+      </label>
+      <button type="submit" class="btn btn-primary full" id="btn-save">保存并应用</button>
+    </form>
+
+    <div class="card">
+      <div class="card-head"><h3>令牌</h3></div>
+      <p class="muted small">轮换后旧令牌立即失效，aroot 与 MCP 客户端会自动读取新令牌，无需重配。</p>
+      <button id="btn-rotate" class="btn btn-secondary full" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.5 12.5 9-9M17 6l3 3M14 9l2 2"/></svg>
+        <span>轮换令牌</span>
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>维护</h3></div>
+      <div class="action-list">
+        <button id="btn-install-client-2" class="btn btn-ghost full" type="button">安装 / 更新 Ubuntu 客户端与 MCP</button>
+        <button id="btn-export-mcp-2" class="btn btn-ghost full" type="button">导出 MCP 文件到 sdcard</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>关于</h3></div>
+      <dl class="kv">
+        <div><dt>模块</dt><dd class="mono">dsh-go-rootd</dd></div>
+        <div><dt>版本</dt><dd class="mono" id="about-version">—</dd></div>
+        <div><dt>作者</dt><dd>相安 · 3199912548@qq.com</dd></div>
+        <div><dt>协议</dt><dd class="mono">token · base64 · timeout</dd></div>
+        <div><dt>监听</dt><dd class="mono">127.0.0.1 only</dd></div>
+      </dl>
+      <p class="muted small">rootd v2.0.0 · 并发连接、最长 1 小时超时、每流 2 MiB 输出、命令历史记录。所有管理能力同时通过 MCP 暴露。</p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar" role="tablist" aria-label="页面导航">
+  <button class="tab active" data-tab="home" role="tab" aria-selected="true" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+    <span>概览</span>
+  </button>
+  <button class="tab" data-tab="term" role="tab" aria-selected="false" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+    <span>终端</span>
+  </button>
+  <button class="tab" data-tab="logs" role="tab" aria-selected="false" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
+    <span>日志</span>
+  </button>
+  <button class="tab" data-tab="settings" role="tab" aria-selected="false" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <span>设置</span>
+  </button>
+</nav>
+
+<div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <h3 id="modal-title">确认</h3>
+    <p id="modal-text"></p>
+    <div class="modal-actions">
+      <button id="modal-cancel" class="btn btn-ghost" type="button">取消</button>
+      <button id="modal-ok" class="btn btn-primary" type="button">确认</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

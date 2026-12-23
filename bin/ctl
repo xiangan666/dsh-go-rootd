@@ -1,0 +1,455 @@
+#!/system/bin/sh
+# dsh-go-rootd control script (runs as root on Android, testable in Ubuntu)
+#
+# Subcommands:
+#   status | start | stop | restart | rotate-token | selftest
+#   apply <port> <token_file> <auto_start 0|1>
+#   config | exec <base64_cmd> [timeout_ms]
+#   log [lines] | history [lines] | clear-log | clear-history
+#   export-mcp | install-client | version | help
+
+SELF_DIR=${0%/*}
+[ "$SELF_DIR" = "$0" ] && SELF_DIR=.
+MODDIR_DEFAULT=$(cd "$SELF_DIR/.." 2>/dev/null && pwd)
+[ -n "$MODDIR_DEFAULT" ] || MODDIR_DEFAULT=/data/adb/modules/dsh-go-rootd
+MODDIR=${DSH_GO_ROOTD_MODDIR:-$MODDIR_DEFAULT}
+
+DATA=${DSH_GO_ROOTD_DATA:-/data/adb/dsh-go-rootd}
+CLIENT_DIR=${DSH_GO_CLIENT_DIR:-/sdcard/Download/DSH-Go}
+ROOTFS=${DSH_GO_ROOTFS:-/data/user/0/io.github.ccch1mneyyy.dsh_app/files/runtime/rootfs}
+
+CONF=$DATA/config
+LOG=$DATA/rootd.log
+HIST=$DATA/history.log
+PIDFILE=$DATA/rootd.pid
+BIN=$MODDIR/bin/rootd
+CLI=$MODDIR/bin/rootdcli
+AROOT=$MODDIR/bin/aroot
+MCP_SRC=$MODDIR/mcp/rootd-mcp.mjs
+CLIENT_CONF=$CLIENT_DIR/aroot.conf
+MCP_DIR=$CLIENT_DIR/mcp
+
+PORT=39271
+TOKEN_FILE=/sdcard/Download/DSH-Go/rootd.token
+AUTO_START=1
+if [ -f "$CONF" ]; then
+  . "$CONF"
+fi
+case "$PORT" in ''|*[!0-9]*) PORT=39271;; esac
+if [ "$PORT" -lt 1 ] 2>/dev/null || [ "$PORT" -gt 65535 ] 2>/dev/null; then PORT=39271; fi
+case "$TOKEN_FILE" in /*) : ;; *) TOKEN_FILE=/sdcard/Download/DSH-Go/rootd.token;; esac
+case "$AUTO_START" in 0|1) : ;; *) AUTO_START=1;; esac
+
+VERSION=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -n 1 | tr -d '\r')
+[ -n "$VERSION" ] || VERSION=unknown
+
+# ---------------------------------------------------------------- helpers
+
+json_escape() {
+  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n\r\t' '   '
+}
+
+json_ok() { printf '{"ok":true}\n'; }
+json_err() { printf '{"ok":false,"error":"%s"}\n' "$(json_escape "$1")"; }
+
+valid_port() {
+  case "$1" in ''|*[!0-9]*) return 1;; esac
+  [ "$1" -ge 1024 ] && [ "$1" -le 65535 ]
+}
+
+valid_token_path() {
+  case "$1" in /*) : ;; *) return 1;; esac
+  case "$1" in *[!A-Za-z0-9._/-]*) return 1;; esac
+  case "$1" in */) return 1;; esac
+  [ "${#1}" -le 200 ]
+}
+
+bool() { if "$@" >/dev/null 2>&1; then printf 'true'; else printf 'false'; fi; }
+
+find_pid() {
+  _pid=""
+  if [ -f "$PIDFILE" ]; then
+    read -r _pid < "$PIDFILE" 2>/dev/null
+    if [ -n "$_pid" ] && [ -d "/proc/$_pid" ]; then
+      _comm=""
+      read -r _comm < "/proc/$_pid/comm" 2>/dev/null
+      _exe=$(tr '\0' '\n' < "/proc/$_pid/cmdline" 2>/dev/null | head -n 1)
+      if [ "$_comm" = "rootd" ]; then
+        case "$_exe" in
+          */rootd|rootd)
+            printf '%s' "$_pid"
+            return 0
+            ;;
+        esac
+      fi
+    fi
+  fi
+  _found=""
+  if command -v pidof >/dev/null 2>&1; then
+    _pids=$(pidof rootd 2>/dev/null)
+  else
+    _pids=""
+    for _d in /proc/[0-9]*; do
+      _pids="$_pids ${_d#/proc/}"
+    done
+  fi
+  for _p in $_pids; do
+    _comm=""
+    read -r _comm < "/proc/$_p/comm" 2>/dev/null
+    [ "$_comm" = "rootd" ] || continue
+    _exe=$(tr '\0' '\n' < "/proc/$_p/cmdline" 2>/dev/null | head -n 1)
+    case "$_exe" in
+      */rootd|rootd)
+        _found=$_p
+        break
+        ;;
+    esac
+  done
+  [ -n "$_found" ] && printf '%s' "$_found"
+  return 0
+}
+
+write_config() { # port token auto
+  mkdir -p "$DATA" 2>/dev/null
+  _tmp="$CONF.tmp.$$"
+  {
+    printf 'PORT=%s\n' "$1"
+    printf 'TOKEN_FILE=%s\n' "$2"
+    printf 'AUTO_START=%s\n' "$3"
+  } > "$_tmp" 2>/dev/null || { rm -f "$_tmp"; return 1; }
+  mv "$_tmp" "$CONF" 2>/dev/null || { rm -f "$_tmp"; return 1; }
+  chmod 600 "$CONF" 2>/dev/null
+  return 0
+}
+
+sync_aroot_conf() {
+  mkdir -p "$CLIENT_DIR" 2>/dev/null
+  [ -d "$CLIENT_DIR" ] || return 1
+  _tmp="$CLIENT_CONF.tmp.$$"
+  {
+    printf 'PORT=%s\n' "$PORT"
+    printf 'TOKEN_FILE=%s\n' "$TOKEN_FILE"
+  } > "$_tmp" 2>/dev/null || { rm -f "$_tmp"; return 1; }
+  mv "$_tmp" "$CLIENT_CONF" 2>/dev/null || { rm -f "$_tmp"; return 1; }
+  return 0
+}
+
+sync_mcp_files() {
+  mkdir -p "$MCP_DIR" 2>/dev/null
+  [ -d "$MCP_DIR" ] || return 1
+  if [ -f "$MCP_SRC" ]; then
+    cp "$MCP_SRC" "$MCP_DIR/rootd-mcp.mjs" 2>/dev/null || return 1
+    chmod 755 "$MCP_DIR/rootd-mcp.mjs" 2>/dev/null
+  fi
+  _tmp="$MCP_DIR/mcp-config.json.tmp.$$"
+  _mjs=$(json_escape "$MCP_DIR/rootd-mcp.mjs")
+  {
+    printf '{\n'
+    printf '  "mcpServers": {\n'
+    printf '    "dsh-go-rootd": {\n'
+    printf '      "command": "node",\n'
+    printf '      "args": ["%s"]\n' "$_mjs"
+    printf '    }\n'
+    printf '  }\n'
+    printf '}\n'
+  } > "$_tmp" 2>/dev/null || { rm -f "$_tmp"; return 1; }
+  mv "$_tmp" "$MCP_DIR/mcp-config.json" 2>/dev/null || { rm -f "$_tmp"; return 1; }
+  return 0
+}
+
+export_client_files() {
+  mkdir -p "$CLIENT_DIR" 2>/dev/null
+  [ -d "$CLIENT_DIR" ] || return 1
+  if [ -f "$AROOT" ]; then
+    cp "$AROOT" "$CLIENT_DIR/aroot" 2>/dev/null
+    chmod 755 "$CLIENT_DIR/aroot" 2>/dev/null
+  fi
+  sync_aroot_conf
+  sync_mcp_files
+  return 0
+}
+
+export_mcp_only() {
+  mkdir -p "$CLIENT_DIR" 2>/dev/null
+  [ -d "$CLIENT_DIR" ] || return 1
+  sync_aroot_conf
+  sync_mcp_files
+  return 0
+}
+
+collect_uptime() { # pid
+  _u=$(awk '{print $1}' /proc/uptime 2>/dev/null)
+  _st=$(awk '{print $22}' "/proc/$1/stat" 2>/dev/null)
+  if [ -n "$_u" ] && [ -n "$_st" ]; then
+    awk -v u="$_u" -v s="$_st" 'BEGIN{v=int(u - s/100); if (v < 0) v=0; print v}' 2>/dev/null
+  else
+    printf '0'
+  fi
+}
+
+emit_status() {
+  _pid=$(find_pid)
+  if [ -n "$_pid" ]; then
+    _running=true
+    _pidj=$_pid
+    _uptime=$(collect_uptime "$_pid")
+  else
+    _running=false
+    _pidj=null
+    _uptime=0
+  fi
+  if [ -f "$TOKEN_FILE" ]; then
+    _texists=true
+    _tsize=$(wc -c < "$TOKEN_FILE" 2>/dev/null | tr -d ' ')
+  else
+    _texists=false
+    _tsize=0
+  fi
+  _autos=$(bool test "$AUTO_START" = "1")
+  _ubuntuc=$(bool test -f "$ROOTFS/usr/local/bin/aroot")
+  _mcpexists=$(bool test -f "$MCP_DIR/rootd-mcp.mjs")
+  printf '{"ok":true,"module":"dsh-go-rootd","version":"%s","running":%s,"pid":%s,"port":%s,"token_file":"%s","token_exists":%s,"token_size":%s,"auto_start":%s,"uptime_s":%s,"data_dir":"%s","log_file":"%s","history_file":"%s","binary":"%s","ubuntu_client":%s,"mcp_server":"%s","mcp_exists":%s,"client_conf":"%s","rootfs":"%s"}\n' \
+    "$(json_escape "$VERSION")" "$_running" "$_pidj" "$PORT" \
+    "$(json_escape "$TOKEN_FILE")" "$_texists" "${_tsize:-0}" "$_autos" "$_uptime" \
+    "$(json_escape "$DATA")" "$(json_escape "$LOG")" "$(json_escape "$HIST")" \
+    "$(json_escape "$BIN")" "$_ubuntuc" "$(json_escape "$MCP_DIR/rootd-mcp.mjs")" \
+    "$_mcpexists" "$(json_escape "$CLIENT_CONF")" "$(json_escape "$ROOTFS")"
+}
+
+stop_rootd() {
+  _pid=$(find_pid)
+  [ -n "$_pid" ] || { rm -f "$PIDFILE" 2>/dev/null; return 1; }
+  # Preferred: protocol stop (also works when signals are blocked, e.g. under proot).
+  if [ -x "$CLI" ] && [ -f "$TOKEN_FILE" ]; then
+    ( printf '__rootd_stop__' | "$CLI" -p "$PORT" -t "$TOKEN_FILE" -T 3000 >/dev/null 2>&1 ) || true
+    _i=0
+    while [ -d "/proc/$_pid" ] && [ "$_i" -lt 15 ]; do
+      sleep 0.1 2>/dev/null || sleep 1
+      _i=$((_i + 1))
+    done
+  fi
+  if [ -d "/proc/$_pid" ]; then
+    kill -TERM "$_pid" 2>/dev/null
+    _i=0
+    while [ -d "/proc/$_pid" ] && [ "$_i" -lt 15 ]; do
+      sleep 0.1 2>/dev/null || sleep 1
+      _i=$((_i + 1))
+    done
+  fi
+  if [ -d "/proc/$_pid" ]; then
+    kill -KILL "$_pid" 2>/dev/null
+    sleep 0.2 2>/dev/null || sleep 1
+  fi
+  rm -f "$PIDFILE" 2>/dev/null
+  return 0
+}
+
+start_rootd() {
+  [ -n "$(find_pid)" ] && return 0
+  [ -x "$BIN" ] || return 1
+  mkdir -p "$DATA" 2>/dev/null
+  chmod 700 "$DATA" 2>/dev/null
+  _td=${TOKEN_FILE%/*}
+  [ -n "$_td" ] && mkdir -p "$_td" 2>/dev/null
+  : >> "$LOG" 2>/dev/null
+  : >> "$HIST" 2>/dev/null
+  if command -v setsid >/dev/null 2>&1; then
+    setsid "$BIN" -p "$PORT" -t "$TOKEN_FILE" -P "$PIDFILE" -H "$HIST" >>"$LOG" 2>&1 </dev/null &
+  else
+    nohup "$BIN" -p "$PORT" -t "$TOKEN_FILE" -P "$PIDFILE" -H "$HIST" >>"$LOG" 2>&1 </dev/null &
+  fi
+  _i=0
+  while [ "$_i" -lt 20 ]; do
+    sleep 0.1 2>/dev/null || sleep 1
+    [ -n "$(find_pid)" ] && break
+    _i=$((_i + 1))
+  done
+  _p=$(find_pid)
+  [ -n "$_p" ] || return 1
+  # Android App Freezer may freeze the caller's cgroup (e.g. when rootd is started
+  # from a WebUI/ksu.exec context). Move rootd to the root cgroup to keep it alive.
+  if [ -w /sys/fs/cgroup/cgroup.procs ]; then
+    printf '%s' "$_p" > /sys/fs/cgroup/cgroup.procs 2>/dev/null
+  fi
+  export_client_files >/dev/null 2>&1
+  return 0
+}
+
+# -------------------------------------------------------------- commands
+
+CMD=${1:-status}
+[ $# -gt 0 ] && shift
+
+case "$CMD" in
+  status)
+    emit_status
+    ;;
+
+  config)
+    printf '{"ok":true,"port":%s,"token_file":"%s","auto_start":%s}\n' \
+      "$PORT" "$(json_escape "$TOKEN_FILE")" "$(bool test "$AUTO_START" = "1")"
+    ;;
+
+  start)
+    _p=$(find_pid)
+    if [ -n "$_p" ]; then
+      printf '{"ok":true,"already":true,"running":true,"pid":%s}\n' "$_p"
+    elif start_rootd; then
+      _p=$(find_pid)
+      printf '{"ok":true,"already":false,"running":true,"pid":%s,"port":%s}\n' "${_p:-0}" "$PORT"
+    else
+      json_err "启动失败，请查看运行日志"
+      exit 1
+    fi
+    ;;
+
+  stop)
+    if [ -n "$(find_pid)" ]; then
+      stop_rootd
+      printf '{"ok":true,"was_running":true,"running":false}\n'
+    else
+      printf '{"ok":true,"was_running":false,"running":false}\n'
+    fi
+    ;;
+
+  restart)
+    _was=$(find_pid)
+    [ -n "$_was" ] && stop_rootd
+    if start_rootd; then
+      _p=$(find_pid)
+      printf '{"ok":true,"running":true,"pid":%s,"port":%s}\n' "${_p:-0}" "$PORT"
+    else
+      json_err "重启失败，请查看运行日志"
+      exit 1
+    fi
+    ;;
+
+  rotate-token)
+    if [ -z "$(find_pid)" ]; then
+      json_err "rootd 未运行，无法轮换令牌"
+      exit 1
+    fi
+    stop_rootd
+    rm -f "$TOKEN_FILE" 2>/dev/null
+    if start_rootd && [ -f "$TOKEN_FILE" ]; then
+      printf '{"ok":true,"rotated":true,"token_file":"%s","running":true}\n' "$(json_escape "$TOKEN_FILE")"
+    else
+      json_err "令牌轮换失败，请查看运行日志"
+      exit 1
+    fi
+    ;;
+
+  apply)
+    _p=${1:-}
+    _t=${2:-}
+    _a=${3:-}
+    if ! valid_port "$_p"; then
+      json_err "端口必须是 1024-65535 的整数"
+      exit 2
+    fi
+    if ! valid_token_path "$_t"; then
+      json_err "令牌路径必须是绝对路径且仅含字母数字 . _ / -（不能以 / 结尾）"
+      exit 2
+    fi
+    case "$_a" in 0|1) : ;; *)
+      json_err "auto_start 必须是 0 或 1"
+      exit 2
+      ;;
+    esac
+    write_config "$_p" "$_t" "$_a" || { json_err "写入配置失败"; exit 1; }
+    PORT=$_p
+    TOKEN_FILE=$_t
+    AUTO_START=$_a
+    export_mcp_only >/dev/null 2>&1
+    _restarted=false
+    if [ -n "$(find_pid)" ]; then
+      stop_rootd
+      if start_rootd; then _restarted=true; fi
+    fi
+    printf '{"ok":true,"port":%s,"token_file":"%s","auto_start":%s,"restarted":%s}\n' \
+      "$PORT" "$(json_escape "$TOKEN_FILE")" "$(bool test "$AUTO_START" = "1")" "$_restarted"
+    ;;
+
+  exec)
+    _b64=${1:-}
+    _tmo=${2:-30000}
+    [ -n "$_b64" ] || { json_err "缺少命令"; exit 2; }
+    case "$_b64" in *[!A-Za-z0-9+/=]*) json_err "命令编码无效"; exit 2;; esac
+    case "$_tmo" in ''|*[!0-9]*) _tmo=30000;; esac
+    printf '%s' "$_b64" | base64 -d >/dev/null 2>&1 || { json_err "base64 解码失败"; exit 2; }
+    printf '%s' "$_b64" | base64 -d 2>/dev/null | "$CLI" -p "$PORT" -t "$TOKEN_FILE" -T "$_tmo"
+    exit $?
+    ;;
+
+  selftest)
+    if [ -z "$(find_pid)" ]; then
+      json_err "rootd 未运行"
+      exit 1
+    fi
+    _out=$(printf '__rootd_ping__' | "$CLI" -p "$PORT" -t "$TOKEN_FILE" -T 5000 2>&1)
+    _rc=$?
+    printf '{"ok":%s,"output":"%s","exit":%s}\n' \
+      "$(bool test "$_rc" = "0")" "$(json_escape "$_out")" "$_rc"
+    [ "$_rc" = "0" ] || exit 1
+    ;;
+
+  log)
+    _n=${1:-200}
+    case "$_n" in ''|*[!0-9]*) _n=200;; esac
+    [ -f "$LOG" ] && tail -n "$_n" "$LOG" 2>/dev/null
+    ;;
+
+  history)
+    _n=${1:-50}
+    case "$_n" in ''|*[!0-9]*) _n=50;; esac
+    [ -f "$HIST" ] && tail -n "$_n" "$HIST" 2>/dev/null
+    ;;
+
+  clear-log)
+    : > "$LOG" 2>/dev/null || { json_err "清空日志失败"; exit 1; }
+    json_ok
+    ;;
+
+  clear-history)
+    : > "$HIST" 2>/dev/null || { json_err "清空历史失败"; exit 1; }
+    json_ok
+    ;;
+
+  export-mcp)
+    if export_mcp_only; then
+      printf '{"ok":true,"mcp_server":"%s","config":"%s"}\n' \
+        "$(json_escape "$MCP_DIR/rootd-mcp.mjs")" "$(json_escape "$MCP_DIR/mcp-config.json")"
+    else
+      json_err "导出 MCP 文件失败"
+      exit 1
+    fi
+    ;;
+
+  install-client)
+    export_client_files >/dev/null 2>&1
+    _ub=false
+    if [ -d "$ROOTFS" ]; then
+      mkdir -p "$ROOTFS/usr/local/bin" 2>/dev/null
+      if [ -f "$AROOT" ] && cp "$AROOT" "$ROOTFS/usr/local/bin/aroot" 2>/dev/null; then
+        chmod 755 "$ROOTFS/usr/local/bin/aroot" 2>/dev/null
+        _ub=true
+      fi
+    fi
+    printf '{"ok":true,"installed":%s,"client_dir":"%s","mcp_server":"%s","config":"%s","rootfs":"%s"}\n' \
+      "$_ub" "$(json_escape "$CLIENT_DIR")" "$(json_escape "$MCP_DIR/rootd-mcp.mjs")" \
+      "$(json_escape "$MCP_DIR/mcp-config.json")" "$(json_escape "$ROOTFS")"
+    ;;
+
+  version)
+    printf '%s\n' "$VERSION"
+    ;;
+
+  help|-h|--help)
+    sed -n '2,12p' "$0" 2>/dev/null
+    ;;
+
+  *)
+    json_err "未知子命令: $CMD"
+    exit 2
+    ;;
+esac

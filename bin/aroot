@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""aroot — Ubuntu-side client for the dsh-go-rootd KernelSU module.
+
+Usage:
+    aroot '<android shell command>'
+    echo '<command>' | aroot
+    AROOT_TIMEOUT_MS=60000 aroot 'pm list packages'
+
+Environment:
+    AROOT_PORT        override port (default from aroot.conf, else 39271)
+    AROOT_TOKEN_FILE  override token file
+    AROOT_CONF        override aroot.conf path
+    AROOT_TIMEOUT_MS  default 30000 (max 3600000)
+
+Exit code mirrors the remote command; 124 = timeout, 250+ = local channel error.
+"""
+import base64
+import os
+import socket
+import sys
+import time
+
+DEFAULT_PORT = 39271
+DEFAULT_TOKEN_FILE = "/sdcard/Download/DSH-Go/rootd.token"
+DEFAULT_CONF = "/sdcard/Download/DSH-Go/aroot.conf"
+MAX_REPLY = 16 * 1024 * 1024
+
+
+def load_conf():
+    port = DEFAULT_PORT
+    token_file = DEFAULT_TOKEN_FILE
+    conf = os.environ.get("AROOT_CONF", DEFAULT_CONF)
+    try:
+        with open(conf, "r", encoding="utf-8") as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip('"')
+                if k == "PORT":
+                    try:
+                        port = int(v)
+                    except ValueError:
+                        pass
+                elif k == "TOKEN_FILE" and v:
+                    token_file = v
+    except OSError:
+        pass
+    env_port = os.environ.get("AROOT_PORT", "")
+    if env_port:
+        try:
+            port = int(env_port)
+        except ValueError:
+            pass
+    env_token = os.environ.get("AROOT_TOKEN_FILE", "")
+    if env_token:
+        token_file = env_token
+    return port, token_file
+
+
+def usage(stream=sys.stdout):
+    stream.write(
+        "usage: aroot [-h] [--version] [COMMAND...]\n"
+        "  no COMMAND: read the Android shell command from stdin\n"
+        "  env: AROOT_PORT, AROOT_TOKEN_FILE, AROOT_CONF, AROOT_TIMEOUT_MS\n"
+    )
+
+
+def main():
+    args = sys.argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        usage()
+        return 0
+    if args and args[0] in ("--version", "-v"):
+        print("aroot 2.0.0")
+        return 0
+
+    if args:
+        command = " ".join(args)
+    else:
+        command = sys.stdin.read()
+    if not command.strip():
+        sys.stderr.write("aroot: empty command\n")
+        usage(sys.stderr)
+        return 2
+
+    tmo_env = os.environ.get("AROOT_TIMEOUT_MS", "")
+    try:
+        timeout_ms = int(tmo_env) if tmo_env else 30000
+    except ValueError:
+        timeout_ms = 30000
+    timeout_ms = max(100, min(3600000, timeout_ms))
+
+    port, token_file = load_conf()
+    try:
+        with open(token_file, "r", encoding="utf-8") as f:
+            token = f.read().strip()
+    except OSError as e:
+        sys.stderr.write(
+            "aroot: 无法读取令牌 %s (%s)\n"
+            "  请确认 rootd 已启动：在 WebUI 点击启动，或 root 终端执行\n"
+            "  /data/adb/modules/dsh-go-rootd/bin/ctl start\n" % (token_file, e)
+        )
+        return 250
+    if not token:
+        sys.stderr.write("aroot: 令牌文件为空: %s\n" % token_file)
+        return 250
+
+    payload = ("%s %s %d\n" % (
+        token,
+        base64.b64encode(command.encode("utf-8")).decode("ascii"),
+        timeout_ms,
+    )).encode("utf-8")
+
+    try:
+        sock = socket.create_connection(("127.0.0.1", port), timeout=5)
+    except OSError as e:
+        sys.stderr.write(
+            "aroot: 无法连接 rootd (127.0.0.1:%d): %s\n"
+            "  rootd 可能未启动：请在 KernelSU 管理器打开模块 WebUI 启动，\n"
+            "  或在 root 终端执行 /data/adb/modules/dsh-go-rootd/bin/ctl start\n" % (port, e)
+        )
+        return 250
+
+    buf = bytearray()
+    try:
+        sock.sendall(payload)
+        deadline = time.time() + timeout_ms / 1000.0 + 15.0
+        sock.settimeout(deadline - time.time())
+        while b"\n" not in buf:
+            chunk = sock.recv(65536)
+            if not chunk:
+                break
+            buf.extend(chunk)
+            if len(buf) > MAX_REPLY:
+                break
+    except OSError as e:
+        sys.stderr.write("aroot: 与 rootd 通信失败: %s\n" % e)
+        return 250
+    finally:
+        try:
+            sock.close()
+        except OSError:
+            pass
+
+    if b"\n" not in buf:
+        sys.stderr.write("aroot: rootd 没有返回完整响应（连接断开或响应过大）\n")
+        return 250
+    line = bytes(buf).split(b"\n", 1)[0].decode("utf-8", "replace").strip()
+    if line.startswith("@E "):
+        sys.stderr.write("aroot: rootd 拒绝请求: %s\n" % line[3:])
+        return 251
+    if not line.startswith("@R "):
+        sys.stderr.write("aroot: 响应格式错误: %s\n" % line[:120])
+        return 251
+    parts = line.split(" ")
+    if len(parts) < 5:
+        sys.stderr.write("aroot: 响应字段不足\n")
+        return 251
+    try:
+        code = int(parts[1])
+        timed_out = parts[2] == "1"
+        out = base64.b64decode(parts[3]) if parts[3] != "-" else b""
+        err = base64.b64decode(parts[4]) if parts[4] != "-" else b""
+        truncated = len(parts) >= 6 and parts[5] == "1"
+    except Exception as e:  # noqa: BLE001 - malformed reply
+        sys.stderr.write("aroot: 解析响应失败: %s\n" % e)
+        return 251
+
+    try:
+        sys.stdout.buffer.write(out)
+        sys.stdout.buffer.flush()
+        sys.stderr.buffer.write(err)
+        if truncated:
+            sys.stderr.buffer.write(b"\n[rootd] output truncated\n")
+        sys.stderr.buffer.flush()
+    except BrokenPipeError:
+        pass
+
+    if timed_out:
+        return 124
+    return code if 0 <= code <= 255 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
