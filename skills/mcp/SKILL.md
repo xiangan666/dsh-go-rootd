@@ -50,3 +50,4 @@ whenToUse: The user asks to run Android system or root commands through MCP, wan
 - 删除、清数据、改系统设置等破坏性操作先向用户说明影响；不要做未确认的不可逆操作。
 - Android 与 Ubuntu 命令不要混用：`pm/am/settings/dumpsys` → `android_shell`；`node/git/apt` → Ubuntu 侧执行。
 - 只连接可信的 MCP 客户端；拿到令牌或 MCP 配置等价于持有 root。
+- 在 DSH Go 中调用：对话里输入 `/dsh-go-rootd-mcp`，或直接让 AI 加载本技能。

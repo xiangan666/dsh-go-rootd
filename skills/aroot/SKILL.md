@@ -42,3 +42,4 @@ whenToUse: The user asks to run Android system or root commands on this phone, i
 - 输出里的路径、用户名等只用于当前任务，不外发。
 - 不要在 aroot 里跑 Ubuntu 命令（例如 `apt`、`node`、`git` 属于 Ubuntu，直接在 bash 执行）。
 - 命令含单引号时换用双引号，例如：`aroot "settings put system screen_brightness 100"`。
+- 在 DSH Go 中调用：对话里输入 `/dsh-go-rootd-aroot`，或直接让 AI 加载本技能。
