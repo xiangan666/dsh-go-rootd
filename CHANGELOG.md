@@ -1,0 +1,33 @@
+# 变更记录
+
+本项目使用手写变更记录，版本号遵循语义化版本。每条说明谁受影响、可见结果和需要执行的动作。
+
+## [Unreleased]
+
+- 仓库工程化（不影响模块运行）：新增 `tests/verify.mjs` 自动校验、CI 的 `checks` / `build` / `release` 作业、[CONTRIBUTING.md](CONTRIBUTING.md)、[SECURITY.md](SECURITY.md)、`.github/` 下的 Issue/PR 模板与仓库级 [AGENTS.md](AGENTS.md) 规范。
+
+## [1.1.0] - 2026-12-23
+
+### 新增
+
+- 内置两份「使用本模块」AI 技能包：`dsh-go-rootd-aroot`（aroot 客户端用法）与 `dsh-go-rootd-mcp`（MCP 工具用法）；WebUI 概览页「AI 技能包」卡片可下载到 `/sdcard/Download/DSH-Go/skills/`，并可将 **aroot 版**一键安装到 DSH 全局技能目录。
+- 新增 `ctl export-skills [aroot|mcp|all]`、`ctl install-skills [aroot|mcp|all]`（默认 `aroot`）；状态 JSON 增加 `skills_dir`、`skills_exported`、`skills_installed`。
+- MCP 新增 `rootd_export_skills`、`rootd_install_skills` 工具（共 16 个）；MCP 服务版本 1.1.0。
+- 版本号 `v1.1.0`（versionCode 10100）。
+
+### 修复
+
+- 修复 `rootd` 被 Android App Freezer 随启动 App 的 cgroup 冻结后无响应的问题：启动时把自身移入根 cgroup（`/sys/fs/cgroup/cgroup.procs`），`ctl` 启动后兜底迁移一次。
+- 修复命令退出码始终为 0 的回收问题（不再忽略 `SIGCHLD`，并在主循环回收 worker）。
+- 修复 `ctl` 把 `rootdw` worker 误判为守护进程导致重启失败的问题。
+- 修复技能安装后被 root 属主 700 目录挡住、DSH Go 无法读取的问题：`install-skills` 自动 `chown` 为 DSH Go 应用 UID。
+
+### 变更
+
+- **行为变化**：`ctl install-skills` 默认只安装 aroot 版，MCP 版按需安装（`install-skills mcp` 或 `all`）；WebUI 的安装按钮与状态检查同步调整为 aroot 版。升级后，之前安装过 MCP 版技能的用户可手动删除 `/root/.dsh/skills/dsh-go-rootd-mcp/`（本版本部署时已移除）。
+
+## [1.0.0] - 2026-12-23
+
+### 新增
+
+- 首个公开版本：KernelSU 模块 `dsh-go-rootd`，包含根通道守护进程 `rootd` v2（仅本机回环、令牌鉴权、并发 worker、最长 1 小时超时、每流 2 MiB 输出上限与截断标记、命令历史）、KernelSU WebUI（概览 / 终端 / 日志 / 设置、明暗主题）、MCP stdio 服务（14 个工具）、Ubuntu `aroot` 2.0 客户端、安装 / 自启 / 卸载脚本与 GitHub Actions 构建。

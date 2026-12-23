@@ -1,0 +1,37 @@
+name: 功能请求
+description: 建议新功能或行为改进
+title: "[Feature] "
+body:
+  - type: textarea
+    id: use_case
+    attributes:
+      label: 使用场景
+      description: 谁在什么条件下要做什么？目前的限制或不便是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望行为
+      description: 建议的交互或接口（例如 ctl 子命令、MCP 工具、WebUI 入口）。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收条件
+      description: 怎样算完成（正常、边界与失败情况）？
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案或已尝试的做法
+      description: 可选。
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 范围确认
+      options:
+        - label: 我已阅读 README 的「适用范围」与「安全说明」，了解本模块需要 KernelSU root
+          required: true

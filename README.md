@@ -7,6 +7,14 @@
 为 Android 手机上的 DSH Go / Ubuntu (proot) 环境提供一条**免确认、令牌鉴权、仅本机回环**的 root 命令通道。
 装上模块后，打开 KernelSU 管理器里的模块 WebUI 即可完成所有管理；其他 AI 则可以通过 **MCP 协议统一调用全部能力**——命令执行、启停、配置、令牌、日志、客户端安装、自检，权限完整（Android UID 0）。
 
+## 适用范围
+
+- **设备**：arm64 Android + KernelSU root。已真机验证：Xiaomi 18 / Android 17 / KernelSU 管理器 v3.3.2（模块 v1.1.0）。非 arm64 或没有 KernelSU 的设备不适用。
+- **客户端**：Ubuntu 侧 `aroot` 需要 Python 3；MCP 需要 Node.js 18+（零依赖）；WebUI 在 KernelSU 管理器中打开，普通浏览器不可用。
+- **网络与路径**：`rootd` 只监听 `127.0.0.1`；令牌与客户端配置路径必须在 DSH Go 的 Ubuntu 可读的位置（默认 `/sdcard/Download/DSH-Go/`）。
+- **权限边界**：通道以 UID 0 执行 Android 命令且不限制命令内容；拿到令牌或接入 MCP 即等价持有 root，请仅用于本机自用或已获授权的设备。
+- **版本**：当前发布 `v1.1.0`，完整变更见 [CHANGELOG.md](CHANGELOG.md)。
+
 ---
 
 ## 功能特性
@@ -223,7 +231,7 @@ dsh-go-rootd/
 ├── skills/                  # 内置 AI 技能包（如何使用本模块）
 │   ├── aroot/SKILL.md       # aroot 版
 │   ├── mcp/SKILL.md         # MCP 版
-│   └── dist/                # 构建生成的 zip 包（dsh-go-rootd-aroot.zip / dsh-go-rootd-mcp.zip）
+│   └── dist/                # 构建时生成的技能 zip（build.sh 产出并打入模块 zip，仓库不跟踪）
 ├── webroot/                 # KernelSU WebUI
 │   ├── index.html
 │   ├── styles.css
@@ -231,6 +239,16 @@ dsh-go-rootd/
 ├── src/
 │   ├── rootd.c
 │   └── rootdcli.c
+├── tests/verify.mjs         # 无设备校验脚本（本地与 CI 共用）
+├── .github/                 # CI 工作流、Issue 表单、PR 模板
+│   ├── workflows/build.yml
+│   ├── ISSUE_TEMPLATE/bug_report.yml
+│   ├── ISSUE_TEMPLATE/feature_request.yml
+│   └── PULL_REQUEST_TEMPLATE.md
+├── AGENTS.md                # 仓库级开发与文档维护规范
+├── CONTRIBUTING.md          # 贡献指南：本地检查、构建、真机验证、提交
+├── SECURITY.md              # 安全问题报告渠道与范围
+├── CHANGELOG.md             # 变更记录
 ├── dist/                    # 构建产物（gitignore；发布 zip）
 ├── LICENSE
 └── README.md
@@ -252,7 +270,7 @@ dsh-go-rootd/
 | `/sdcard/Download/DSH-Go/mcp/mcp-config.json` | MCP 客户端配置示例 |
 | `/sdcard/Download/DSH-Go/skills/dsh-go-rootd-aroot/SKILL.md`、`.../dsh-go-rootd-aroot.zip` | aroot 版技能包（导出） |
 | `/sdcard/Download/DSH-Go/skills/dsh-go-rootd-mcp/SKILL.md`、`.../dsh-go-rootd-mcp.zip` | MCP 版技能包（导出） |
-| `/root/.dsh/skills/dsh-go-rootd-aroot/`、`/root/.dsh/skills/dsh-go-rootd-mcp/`（Ubuntu rootfs） | 安装到 DSH 的技能目录 |
+| `/root/.dsh/skills/dsh-go-rootd-aroot/`（默认安装）、`/root/.dsh/skills/dsh-go-rootd-mcp/`（`install-skills mcp/all` 时才安装）（Ubuntu rootfs） | 安装到 DSH 的技能目录 |
 | `/usr/local/bin/aroot` | 安装到 DSH Go Ubuntu rootfs 的客户端（由 `ctl install-client` 复制） |
 
 ---
@@ -268,6 +286,20 @@ sh build.sh
 
 `build.sh` 会在 `${TMPDIR:-/tmp}` 中暂存文件、设置好可执行位再打包（`/sdcard` 为 noexec，不能直接打包或执行）。
 编译参数：`gcc -O2 -static -s -o bin/rootd src/rootd.c`，同样方式编译 `rootdcli`。
+
+`bin/rootd`、`bin/rootdcli` 是 `src/` 的静态 arm64 构建产物，**有意随仓库提交**（方便不装编译器的使用者直接打包模块）；修改 C 源码后请用 `sh build.sh` 重建并提交两者。`dist/` 不进入 Git，发布 zip 通过 GitHub Release 附件分发。
+
+---
+
+## 测试
+
+无需 Android 设备即可运行的仓库校验（Node.js 18+）：
+
+```sh
+node tests/verify.mjs
+```
+
+检查内容：必需文件、`module.prop`、Shell/JS 语法、技能 frontmatter、WebUI 元素 id、MCP 工具清单与 `initialize`/`tools/list` 握手、`ctl export-skills` 与 `install-skills` 的版本行为、README 相对链接。CI 每次推送/PR 运行该脚本与 arm64 交叉构建；推送 `v*` 标签时发布 zip 到 Release。详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ---
 
@@ -294,6 +326,16 @@ sh build.sh
 | 切到后台一段时间后 rootd 无响应 | 旧版问题：rootd 被 Android App Freezer 随启动它的 App 一起冻结。当前版本启动时会自行移入根 cgroup（日志可见 `rootd: cgroup ... -> 0::/`）；若仍遇到，查看 `/proc/$(cat /data/adb/dsh-go-rootd/rootd.pid)/cgroup`，确认不在 `/apps/...` 下 |
 | MCP 无输出 | 手动运行 `node /sdcard/Download/DSH-Go/mcp/rootd-mcp.mjs`，检查 Node 版本 ≥ 18，且 stdout 不应被其他日志占用 |
 | 卸载后残留 | `uninstall.sh` 会停止 rootd 并清理 `/data/adb/dsh-go-rootd` 与 sdcard 导出文件；Ubuntu 内 `/usr/local/bin/aroot` 可手动删除 |
+
+---
+
+## 贡献与支持
+
+- 开发环境、检查命令、构建、真机验证与提交约定：[CONTRIBUTING.md](CONTRIBUTING.md)
+- 漏洞私下报告渠道与范围：[SECURITY.md](SECURITY.md)
+- 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
+- 仓库级开发与文档维护规范：[AGENTS.md](AGENTS.md)
+- 问题反馈请使用仓库的 Issue 表单；提交前请运行 `node tests/verify.mjs`，并同步更新相关文档。
 
 ---
 
